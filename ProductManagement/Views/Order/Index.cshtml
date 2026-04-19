@@ -1,0 +1,198 @@
+﻿@model IEnumerable<ProductManagement.DTOs.ProductDto>
+
+@{
+    ViewBag.Title = "Sipariş Oluştur";
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Sipariş Yönetimi</title>
+    <link href="https://stackpath.bootstrapcdn.com/bootstrap/4.6.2/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
+    <style>
+        body {
+            background: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            padding: 30px;
+        }
+
+        .card {
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 30px;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+            padding: 20px;
+        }
+
+        .cart-item {
+            background: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .btn-add {
+            background: linear-gradient(135deg, #007bff, #6610f2);
+            border: none;
+            border-radius: 25px;
+            padding: 8px 25px;
+            color: white;
+        }
+
+        .btn-order {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            border: none;
+            border-radius: 25px;
+            padding: 12px 30px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="card-header">
+                <h2 class="mb-0"><i class="fas fa-shopping-cart me-2"></i> Sipariş Oluştur</h2>
+                <p class="mb-0 mt-2 opacity-75">Ürün seçin, sipariş oluşturun - Stoklar otomatik düşer</p>
+            </div>
+            <div class="card-body p-4">
+                <div class="row">
+                    <div class="col-md-6">
+                        <h4><i class="fas fa-boxes"></i> Ürünler</h4>
+                        <div class="table-responsive">
+                            <table class="table table-hover" id="productTable">
+                                <thead class="thead-light">
+                                    <tr><th>ID</th><th>Ürün</th><th>Stok</th><th>Fiyat</th><th></th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var p in Model)
+                                    {
+                                        <tr>
+                                            <td>@p.ProductID</td>
+                                            <td>@p.ProductName</td>
+                                            <td>@(p.UnitsInStock ?? 0)</td>
+                                            <td>@(p.UnitPrice?.ToString("C2") ?? "0")</td>
+                                            <td><button class="btn btn-sm btn-add add-to-cart" data-id="@p.ProductID" data-name="@p.ProductName" data-price="@p.UnitPrice" data-stock="@p.UnitsInStock"><i class="fas fa-plus"></i> Ekle</button></td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <h4><i class="fas fa-cart-plus"></i> Sepet</h4>
+                        <div id="cartItems"></div>
+                        <div class="mt-3">
+                            <label>Müşteri ID</label>
+                            <input type="text" class="form-control" id="CustomerID" placeholder="MÜŞTERİ ID" value="ALFKI" />
+                        </div>
+                        <div class="mt-3 text-right">
+                            <button class="btn btn-order btn-lg" id="createOrderBtn"><i class="fas fa-check-circle"></i> Siparişi Tamamla</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        let cart = [];
+
+        $('.add-to-cart').click(function() {
+            let id = $(this).data('id');
+            let name = $(this).data('name');
+            let price = $(this).data('price');
+            let stock = $(this).data('stock');
+
+            let existing = cart.find(i => i.ProductID == id);
+            if (existing) {
+                if (existing.Quantity + 1 > stock) {
+                    Swal.fire('Hata', 'Yeterli stok yok!', 'error');
+                    return;
+                }
+                existing.Quantity++;
+            } else {
+                if (1 > stock) {
+                    Swal.fire('Hata', 'Yeterli stok yok!', 'error');
+                    return;
+                }
+                cart.push({ ProductID: id, ProductName: name, UnitPrice: price, Quantity: 1 });
+            }
+            renderCart();
+        });
+
+        function renderCart() {
+            let html = '';
+            let total = 0;
+            cart.forEach((item, index) => {
+                total += item.UnitPrice * item.Quantity;
+                html += `<div class="cart-item">
+                            <div class="row">
+                                <div class="col-6"><b>${item.ProductName}</b></div>
+                                <div class="col-2">${item.UnitPrice}₺</div>
+                                <div class="col-2"><input type="number" class="form-control form-control-sm" value="${item.Quantity}" min="1" onchange="updateQty(${index}, this.value)"></div>
+                                <div class="col-2"><button class="btn btn-sm btn-danger" onclick="removeItem(${index})"><i class="fas fa-trash"></i></button></div>
+                            </div>
+                         </div>`;
+            });
+            html += `<div class="text-right mt-3"><h4>Toplam: ${total.toFixed(2)}₺</h4></div>`;
+            $('#cartItems').html(html);
+        }
+
+        function updateQty(index, qty) {
+            cart[index].Quantity = parseInt(qty);
+            renderCart();
+        }
+
+        function removeItem(index) {
+            cart.splice(index, 1);
+            renderCart();
+        }
+
+        $('#createOrderBtn').click(function() {
+            if (cart.length === 0) {
+                Swal.fire('Uyarı', 'Sepet boş!', 'warning');
+                return;
+            }
+
+            let orderData = {
+                CustomerID: $('#CustomerID').val(),
+                OrderDate: new Date().toISOString(),
+                Items: cart.map(i => ({ ProductID: i.ProductID, Quantity: i.Quantity, UnitPrice: i.UnitPrice }))
+            };
+
+            $.ajax({
+                url: '@Url.Action("CreateOrder", "Order")',
+                type: 'POST',
+                data: {
+                    CustomerID: orderData.CustomerID,
+                    OrderDate: orderData.OrderDate,
+                    Items: orderData.Items,
+                    __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+                },
+                success: function(response) {
+                    if (response.Success) {
+                        Swal.fire('Başarılı!', `Sipariş No: ${response.OrderID}\n${response.Message}`, 'success');
+                        cart = [];
+                        renderCart();
+                        location.reload();
+                    } else {
+                        Swal.fire('Hata!', response.Message, 'error');
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>

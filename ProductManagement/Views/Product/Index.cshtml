@@ -1,0 +1,786 @@
+﻿@model ProductManagement.DTOs.ProductPageViewModel
+
+@{
+    Layout = null;
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ürün Yönetim Sistemi</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet" />
+    <style>
+        body {
+            background: #f0f2f5;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin-top: 30px;
+            margin-bottom: 50px;
+        }
+
+        .card {
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            border: none;
+            overflow: hidden;
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px 25px;
+        }
+
+        .table thead th {
+            background: #343a40;
+            color: white;
+            border: none;
+            font-weight: 600;
+        }
+
+        .table tbody tr:hover {
+            background: #f8f9fa;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-edit {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border: none;
+            border-radius: 20px;
+            padding: 5px 20px;
+            color: white;
+            transition: all 0.3s;
+        }
+
+            .btn-edit:hover {
+                transform: translateY(-2px);
+                box-shadow: 0 5px 15px rgba(102,126,234,0.4);
+            }
+
+        .alert-toast {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 9999;
+            min-width: 300px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .loading {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 9999;
+            background: rgba(0,0,0,0.7);
+            padding: 20px;
+            border-radius: 16px;
+        }
+
+        .badge-low-stock {
+            background: #dc3545;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .badge-medium-stock {
+            background: #ffc107;
+            color: black;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .badge-high-stock {
+            background: #28a745;
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+        }
+
+        .modal-header-custom {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+            .modal-header-custom .close {
+                color: white;
+                opacity: 1;
+            }
+
+                .modal-header-custom .close:hover {
+                    color: white;
+                    opacity: 0.8;
+                }
+        /* ============================================================
+   Dosya: Views/Product/Index.cshtml — <style> bloğu içi
+   .modal-header-custom .close:hover { } bloğunun KAPANIŞ }
+   ETİKETİNDEN HEMEN SONRA ekle
+   ============================================================ */
+
+        /* Alt tedarikçi satırı animasyonlu görünüm
+   Sub-supplier row animated appearance */
+        #subSupplierRow {
+            transition: all 0.3s ease;
+        }
+
+        /* İlişki tipi badge'leri / Relation type badges */
+        .badge-relation {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 12px;
+            background: #e9ecef;
+            color: #495057;
+            margin-left: 6px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Loading Spinner -->
+        <div class="loading" id="loadingSpinner">
+            <div class="spinner-border text-light" style="width: 3rem; height: 3rem;"></div>
+        </div>
+
+        <!-- Ana Kart -->
+        <div class="card">
+            <div class="card-header">
+                <h2 class="mb-0 text-white"><i class="fas fa-boxes me-2"></i> Ürün Yönetim Sistemi</h2>
+                <p class="text-white-50 mb-0 mt-2">Ürünleri listeleyin, düzenleyin ve stokları yönetin</p>
+            </div>
+
+            <div class="card-body p-4">
+                <!-- Ürün Tablosu -->
+                <div class="table-responsive">
+                    <table class="table table-hover" id="productTable">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Ürün Adı</th>
+                                <th>Kategori</th>
+                                <th>Tedarikçi</th>
+                                <th>Ülke</th>
+                                <th>Şehir</th>
+                                <th>Fiyat</th>
+                                <th>Stok</th>
+                                <th>İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var product in Model.Products)
+                            {
+                                <tr data-id="@product.ProductID">
+                                    <td>@product.ProductID</td>
+                                    <td>@product.ProductName</td>
+                                    <td>@(product.CategoryName ?? "-")</td>
+                                    <td>@(product.SupplierName ?? "-")</td>
+                                    <td>@(product.SupplierCountry ?? "-")</td>
+                                    <td>@(product.SupplierCity ?? "-")</td>
+                                    <td>@(product.UnitPrice?.ToString("C2") ?? "0")</td>
+                                    <td>
+                                        <span class="@(product.UnitsInStock <= 5 ? "badge-low-stock" : (product.UnitsInStock <= 20 ? "badge-medium-stock" : "badge-high-stock"))">
+                                            @(product.UnitsInStock ?? 0)
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <button class="btn btn-edit btn-sm edit-btn" data-id="@product.ProductID">
+                                            <i class="fas fa-edit"></i> Düzenle
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Ürün Düzenleme -->
+    <div class="modal fade" id="editProductModal" tabindex="-1" role="dialog" aria-labelledby="editProductModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg" role="document">
+            <div class="modal-content">
+                <div class="modal-header modal-header-custom">
+                    <h5 class="modal-title" id="editProductModalLabel">
+                        <i class="fas fa-edit me-2"></i> Ürün Düzenle
+                    </h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <form id="productForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" id="ProductID" name="ProductID" />
+
+                        <!-- Ürün Adı -->
+                        <div class="form-group">
+                            <label><i class="fas fa-tag me-1"></i> Ürün Adı <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="ProductName" name="ProductName" required maxlength="40" />
+                        </div>
+
+                        <div class="row">
+                            <!-- Kategori -->
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label><i class="fas fa-folder me-1"></i> 1. Kategori</label>
+                                    <select class="form-control" id="CategoryID" name="CategoryID">
+                                        <option value="">Seçiniz</option>
+                                        @foreach (var cat in Model.Categories)
+                                        {
+                            <option value="@cat.Id">@cat.Name</option>}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Tedarikçi -->
+                            <div class="col-md-6">
+                                <div class="form-group" id="supplierGroup" style="display: none;">
+                                    <label><i class="fas fa-building me-1"></i> 2. Tedarikçi</label>
+                                    <select class="form-control" id="SupplierID" name="SupplierID">
+                                        <option value="">Seçiniz</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- ============================================================
+    Alt Tedarikçi Satırı — 2. satırın (Tedarikçi/Ülke row'u)
+    KAPANIŞ </div> ETİKETİNDEN HEMEN SONRA ekle
+    Yani: Tedarikçi + Ülke row'unun kapandığı </div>'den sonra,
+    Ülke + Şehir row'unun açıldığı <div class="row"> ÖNÜNE ekle
+    ============================================================ -->
+                        <div class="row" id="subSupplierRow" style="display: none;">
+                            <div class="col-md-6 offset-md-6">
+                                <!-- offset-md-6: Tedarikçi dropdown'ının tam altına hizalar
+                 offset-md-6: Aligns directly below the supplier dropdown -->
+                                <div class="form-group">
+                                    <label>
+                                        <i class="fas fa-sitemap me-1"></i>
+                                        2.1 Alt Tedarikçi
+                                        <small class="text-muted font-italic">(Sub-Supplier)</small>
+                                    </label>
+                                    <select class="form-control" id="SubSupplierID" name="SubSupplierID">
+                                        <option value="">Alt tedarikçi seçiniz...</option>
+                                    </select>
+                                    <!-- RelationType hidden field — form submit'te gönderilir
+                     RelationType hidden field — sent on form submit -->
+                                    <input type="hidden" id="SubRelationType" name="SubRelationType" />
+                                    <!-- İlişki tipi açıklaması — JS tarafından doldurulur
+                     Relation type description — populated by JS -->
+                                    <small class="form-text text-muted" id="subSupplierHint"></small>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <!-- Ülke -->
+                            <div class="col-md-6">
+                                <div class="form-group" id="countryGroup" style="display: none;">
+                                    <label><i class="fas fa-globe me-1"></i> 3. Ülke</label>
+                                    <select class="form-control" id="CountrySelect" name="CountrySelect">
+                                        <option value="">Seçiniz</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- Şehir -->
+                            <div class="col-md-6">
+                                <div class="form-group" id="cityGroup" style="display: none;">
+                                    <label><i class="fas fa-city me-1"></i> 4. Şehir</label>
+                                    <select class="form-control" id="CitySelect" name="CitySelect">
+                                        <option value="">Seçiniz</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label><i class="fas fa-dollar-sign me-1"></i> Fiyat</label>
+                                    <input type="number" step="0.01" class="form-control" id="UnitPrice" name="UnitPrice" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label><i class="fas fa-boxes me-1"></i> Stok</label>
+                                    <input type="number" class="form-control" id="UnitsInStock" name="UnitsInStock" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="text-right mt-4">
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                                <i class="fas fa-times"></i> İptal
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="btnSave">
+                                <i class="fas fa-save"></i> Güncelle
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alert Toast -->
+    <div id="alertMessage" class="alert alert-toast" style="display: none;"></div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        $(document).ready(function() {
+            // Model'den gelen JSON veriler
+            const pageData = {
+                categories: @Html.Raw(Model.CategoriesJson),
+                allSuppliers: @Html.Raw(Model.SuppliersJson),
+                countries: @Html.Raw(Model.CountriesJson)
+            };
+
+            let allSuppliers = pageData.allSuppliers || [];
+
+            // ========== Helper Functions ==========
+            function showLoading(show) {
+                $('#loadingSpinner').toggle(show);
+            }
+
+            function showAlert(message, type) {
+                const alertDiv = $('#alertMessage');
+                alertDiv.removeClass().addClass(`alert alert-toast alert-${type === 'success' ? 'success' : 'danger'}`);
+                alertDiv.html(`<i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'} me-2"></i> ${message}`);
+                alertDiv.fadeIn();
+                setTimeout(() => alertDiv.fadeOut(), 3000);
+            }
+
+            //function resetCascadingDropdowns() {
+            //    $('#supplierGroup').hide();
+            //    $('#countryGroup').hide();
+            //    $('#cityGroup').hide();
+            //    $('#SupplierID').html('<option value="">Seçiniz</option>');
+            //    $('#CountrySelect').html('<option value="">Seçiniz</option>');
+            //    $('#CitySelect').html('<option value="">Seçiniz</option>');
+            //}
+            // ============================================================
+            // MEVCUT resetCascadingDropdowns FONKSİYONUNUN TAMAMINI
+            // AŞAĞIDAKİ İLE DEĞİŞTİR / REPLACE entire function with this:
+            // ============================================================
+
+            function resetCascadingDropdowns() {
+                // Mevcut dropdown'ları sıfırla / Reset existing dropdowns
+                $('#supplierGroup').hide();
+                $('#countryGroup').hide();
+                $('#cityGroup').hide();
+                $('#SupplierID').html('<option value="">Seçiniz</option>');
+                $('#CountrySelect').html('<option value="">Seçiniz</option>');
+                $('#CitySelect').html('<option value="">Seçiniz</option>');
+
+                // Alt tedarikçiyi de sıfırla / Also reset sub-supplier
+                resetSubSupplier();
+            }
+
+            // YENİ FONKSİYON — resetCascadingDropdowns'ın hemen ALTINA ekle
+            // NEW FUNCTION — add IMMEDIATELY BELOW resetCascadingDropdowns
+            //function resetSubSupplier() {
+            //    // Alt tedarikçi alanını sıfırla ve gizle
+            //    // Reset and hide the sub-supplier field
+            //    $('#subSupplierRow').hide();
+            //    $('#SubSupplierID').html('<option value="">Alt tedarikçi seçiniz...</option>');
+            //    $('#SubRelationType').val('');
+            //    $('#subSupplierHint').text('');
+            //}
+            function resetSubSupplier() {
+                // Alt tedarikçi alanını sıfırla ve gizle
+                $('#subSupplierRow').hide();
+                $('#SubSupplierID').html('<option value="">Alt tedarikçi seçiniz...</option>');
+                $('#SubRelationType').val('');
+                $('#subSupplierHint').text('');
+            }
+            function loadSuppliers() {
+                let options = '<option value="">Tedarikçi seçiniz</option>';
+                $.each(allSuppliers, function(i, s) {
+                    options += `<option value="${s.SupplierID}" data-country="${s.Country || ''}" data-city="${s.City || ''}">${s.CompanyName}</option>`;
+                });
+                $('#SupplierID').html(options);
+                $('#supplierGroup').show();
+            }
+
+            function loadCountries(supplierId) {
+                const supplier = allSuppliers.find(s => s.SupplierID == supplierId);
+                if (supplier && supplier.Country && supplier.Country !== "") {
+                    let options = '<option value="">Ülke seçiniz</option>';
+                    options += `<option value="${supplier.Country}">${supplier.Country}</option>`;
+                    $('#CountrySelect').html(options);
+                    $('#countryGroup').show();
+                } else {
+                    $('#CountrySelect').html('<option value="">Ülke bilgisi yok</option>');
+                    $('#countryGroup').show();
+                }
+            }
+
+            function loadCities(country) {
+                $.ajax({
+                    url: '@Url.Action("GetCitiesByCountry", "Product")',
+                    type: 'GET',
+                    data: { country: country },
+                    success: function(response) {
+                        if (response.Success && response.Data && response.Data.length > 0) {
+                            let options = '<option value="">Şehir seçiniz</option>';
+                            $.each(response.Data, function(i, city) {
+                                options += `<option value="${city.CityName}">${city.CityName}</option>`;
+                            });
+                            $('#CitySelect').html(options);
+                            $('#cityGroup').show();
+                        } else {
+                            $('#CitySelect').html('<option value="">Şehir bulunamadı</option>');
+                            $('#cityGroup').show();
+                        }
+                    },
+                    error: function() {
+                        $('#CitySelect').html('<option value="">Hata oluştu</option>');
+                        $('#cityGroup').show();
+                    }
+                });
+            }
+            // ============================================================
+// Dosya: Views/Product/Index.cshtml
+// loadCities fonksiyonunun KAPANIŞ } ETİKETİNDEN HEMEN SONRA ekle
+// ADD IMMEDIATELY AFTER closing } of loadCities function
+// ============================================================
+
+// AJAX: Seçilen tedarikçinin alt tedarikçilerini sunucudan çek
+// AJAX: Fetch sub-suppliers for selected supplier from server
+// AJAX: Seçilen tedarikçinin alt tedarikçilerini sunucudan çek
+// AJAX: Fetch sub-suppliers for selected supplier from server
+
+function loadSubSuppliers(parentSupplierID, preselectedSubSupplierId) {
+    $.ajax({
+        url: '@Url.Action("GetSubSuppliers", "Product")',
+        type: 'GET',
+        data: { parentSupplierID: parentSupplierID },
+        success: function (response) {
+            if (response.Success && response.Data && response.Data.length > 0) {
+                // Alt tedarikçiler var — dropdown'ı doldur
+                let options = '<option value="">Alt tedarikçi seçiniz...</option>';
+                $.each(response.Data, function (i, s) {
+                    let selectedAttr = '';
+                    if (preselectedSubSupplierId && s.SupplierID == preselectedSubSupplierId) {
+                        selectedAttr = 'selected';
+                    }
+                    options += `<option value="${s.SupplierID}"
+                                         data-relation="${s.RelationType || ''}"
+                                         ${selectedAttr}>
+                                    ${escapeHtml(s.CompanyName)}
+                                </option>`;
+                });
+                $('#SubSupplierID').html(options);
+                $('#subSupplierRow').slideDown(250);
+
+                // Eğer preselected değer varsa, dropdown zaten 'selected' olduğu için
+                // sadece ilişki tipini göster
+                if (preselectedSubSupplierId) {
+                    const selectedOption = $('#SubSupplierID option:selected');
+                    const relType = selectedOption.data('relation') || '';
+                    const labels = {
+                        'subsidiary': '🏢 Bağlı şirket / Subsidiary',
+                        'branch': '🏪 Şube / Branch',
+                        'partner': '🤝 İş ortağı / Partner'
+                    };
+                    $('#SubRelationType').val(relType);
+                    $('#subSupplierHint').text(labels[relType] || '');
+                } else {
+                    // Yeni seçim yapıldığında ilişki tipini temizle
+                    $('#SubRelationType').val('');
+                    $('#subSupplierHint').text('');
+                }
+            } else {
+                // Alt tedarikçi yoksa satırı gizle
+                $('#subSupplierRow').hide();
+                $('#SubSupplierID').html('<option value="">Alt tedarikçi seçiniz...</option>');
+                $('#SubRelationType').val('');
+                $('#subSupplierHint').text('');
+            }
+        },
+        error: function () {
+            console.warn('[SubSupplier] Alt tedarikçiler yüklenemedi');
+            $('#subSupplierRow').hide();
+        }
+    });
+}
+// Alt tedarikçi seçildiğinde ilişki tipini hint olarak göster
+// Show relation type hint when sub-supplier is selected
+$('#SubSupplierID').change(function () {
+    const relType = $(this).find(':selected').data('relation') || '';
+    const labels  = {
+        'subsidiary': '🏢 Bağlı şirket / Subsidiary',
+        'branch'    : '🏪 Şube / Branch',
+        'partner'   : '🤝 İş ortağı / Partner'
+    };
+    // Hidden field'e yaz — form submit'te gönderilecek
+    // Write to hidden field — will be sent on form submit
+    $('#SubRelationType').val(relType);
+    $('#subSupplierHint').text(labels[relType] || '');
+});
+            function updateProductTable(products) {
+                const tbody = $('#productTable tbody');
+                tbody.empty();
+                $.each(products, function(i, p) {
+                    let stockClass = p.UnitsInStock <= 5 ? 'badge-low-stock' : (p.UnitsInStock <= 20 ? 'badge-medium-stock' : 'badge-high-stock');
+                    let row = `<tr data-id="${p.ProductID}">
+                        <td>${p.ProductID}</td>
+                        <td>${escapeHtml(p.ProductName)}</td>
+                        <td>${escapeHtml(p.CategoryName || '-')}</td>
+                        <td>${escapeHtml(p.SupplierName || '-')}</td>
+                        <td>${escapeHtml(p.SupplierCountry || '-')}</td>
+                        <td>${escapeHtml(p.SupplierCity || '-')}</td>
+                        <td>${p.UnitPrice ? '₺' + p.UnitPrice.toFixed(2) : '₺0,00'}</td>
+                        <td><span class="${stockClass}">${p.UnitsInStock || 0}</span></td>
+                        <td><button class="btn btn-edit btn-sm edit-btn" data-id="${p.ProductID}"><i class="fas fa-edit"></i> Düzenle</button></td>
+                    </tr>`;
+                    tbody.append(row);
+                });
+            }
+
+            function escapeHtml(text) {
+                if (!text) return '';
+                return $('<div>').text(text).html();
+            }
+
+            // ========== Event Handlers ==========
+            $('#CategoryID').change(function() {
+                if ($(this).val()) {
+                    loadSuppliers();
+                } else {
+                    resetCascadingDropdowns();
+                }
+            });
+
+            //$('#SupplierID').change(function() {
+            //    const supplierId = $(this).val();
+            //    if (supplierId && supplierId !== "") {
+            //        loadCountries(supplierId);
+            //    } else {
+            //        $('#countryGroup').hide();
+            //        $('#cityGroup').hide();
+            //    }
+            //});
+            // ============================================================
+            // MEVCUT $('#SupplierID').change BLOĞUNUN TAMAMINI
+            // AŞAĞIDAKİ İLE DEĞİŞTİR / REPLACE entire block with this:
+            // ============================================================
+
+            // Tedarikçi değişimlerinde alt tedarikçiyi korumak için cache
+            let subSupplierCache = {};
+
+            $('#SupplierID').change(function () {
+                const supplierId = $(this).val();
+                const currentProductId = $('#ProductID').val();
+
+                // Her tedarikçi değişiminde alt tedarikçiyi sıfırla (UI temizliği)
+                resetSubSupplier();
+
+                if (supplierId && supplierId !== "") {
+                    loadCountries(supplierId);
+
+                    // 🔥 CACHE'den kontrol et: Bu tedarikçi için daha önce seçilmiş alt tedarikçi var mı?
+                    const cacheKey = `product_${currentProductId}_supplier_${supplierId}`;
+
+                    if (subSupplierCache[cacheKey]) {
+                        // Cache'te varsa onu kullan
+                        loadSubSuppliers(supplierId, subSupplierCache[cacheKey]);
+                    } else {
+                        // Yoksa normal yükle
+                        loadSubSuppliers(supplierId, null);
+                    }
+                } else {
+                    $('#countryGroup').hide();
+                    $('#cityGroup').hide();
+                }
+            });
+
+            // Alt tedarikçi seçildiğinde cache'e kaydet
+            $('#SubSupplierID').change(function () {
+                const selectedSubSupplierId = $(this).val();
+                const supplierId = $('#SupplierID').val();
+                const productId = $('#ProductID').val();
+
+                if (selectedSubSupplierId && supplierId && productId) {
+                    const cacheKey = `product_${productId}_supplier_${supplierId}`;
+                    subSupplierCache[cacheKey] = selectedSubSupplierId;
+                }
+
+                const relType = $(this).find(':selected').data('relation') || '';
+                const labels = {
+                    'subsidiary': '🏢 Bağlı şirket / Subsidiary',
+                    'branch': '🏪 Şube / Branch',
+                    'partner': '🤝 İş ortağı / Partner'
+                };
+                $('#SubRelationType').val(relType);
+                $('#subSupplierHint').text(labels[relType] || '');
+            });
+      
+            $('#CountrySelect').change(function() {
+                const country = $(this).val();
+                if (country && country !== "") {
+                    loadCities(country);
+                } else {
+                    $('#cityGroup').hide();
+                }
+            });
+
+            // Düzenle butonu
+            $(document).on('click', '.edit-btn', function() {
+                const productId = $(this).data('id');
+                loadProductData(productId);
+            });
+
+            function loadProductData(productId) {
+                showLoading(true);
+                $.ajax({
+                    url: '@Url.Action("GetProduct", "Product")',
+                    type: 'GET',
+                    data: { id: productId },
+                    success: function(response) {
+                        if (response.Success) {
+                            const p = response.Data;
+
+                            $('#ProductID').val(p.ProductID);
+                            $('#ProductName').val(p.ProductName);
+                            $('#CategoryID').val(p.CategoryID);
+                            $('#UnitPrice').val(p.UnitPrice);
+                            $('#UnitsInStock').val(p.UnitsInStock);
+
+                            $('#CategoryID').trigger('change');
+
+                            setTimeout(function () {
+                                if (p.SupplierID) {
+                                    // Tedarikçiyi seç (change event'i tetiklenir)
+                                    $('#SupplierID').val(p.SupplierID).trigger('change');
+
+                                    // 🔥 KRİTİK: Tedarikçi seçildikten SONRA, bu tedarikçi için kayıtlı alt tedarikçi varsa onu yükle
+                                    // ÖNEMLİ: loadSubSuppliers çağrısını, change event'i tamamlandıktan SONRA yap
+                                    if (p.SubSupplierID && p.SubSupplierID > 0) {
+                                        setTimeout(function () {
+                                            // SubSupplierID'yi kullanarak doğrudan seçimi yap
+                                            $('#SubSupplierID').val(p.SubSupplierID).trigger('change');
+                                            // İlişki tipini de göster
+                                            if (p.SubRelationType) {
+                                                const labels = {
+                                                    'subsidiary': '🏢 Bağlı şirket / Subsidiary',
+                                                    'branch': '🏪 Şube / Branch',
+                                                    'partner': '🤝 İş ortağı / Partner'
+                                                };
+                                                $('#SubRelationType').val(p.SubRelationType);
+                                                $('#subSupplierHint').text(labels[p.SubRelationType] || '');
+                                            }
+                                        }, 600);  // 600ms yeterli, loadSubSuppliers tamamlansın
+                                    }
+                                }
+                                if (p.SupplierCountry) {
+                                    setTimeout(function () {
+                                        $('#CountrySelect').val(p.SupplierCountry).trigger('change');
+                                        setTimeout(function () {
+                                            if (p.SupplierCity) {
+                                                $('#CitySelect').val(p.SupplierCity);
+                                            }
+                                        }, 500);
+                                    }, 300);
+                                }
+                            }, 300);
+
+                            $('#editProductModal').modal('show');
+                            showAlert('Ürün bilgileri yüklendi', 'success');
+                        }
+                    },
+                    complete: function() { showLoading(false); }
+                });
+            }
+
+            // Form submit - Güncelleme
+            $('#productForm').submit(function(e) {
+                e.preventDefault();
+
+                const formData = {
+                    ProductID: $('#ProductID').val(),
+                    ProductName: $('#ProductName').val(),
+                    CategoryID: $('#CategoryID').val(),
+                    SupplierID: $('#SupplierID').val(),
+                    SupplierCountry: $('#CountrySelect').val(),
+                    SupplierCity: $('#CitySelect').val(),
+                    UnitPrice: $('#UnitPrice').val(),
+                    UnitsInStock: $('#UnitsInStock').val(),
+                    // ============================================================
+                    // Dosya: Views/Product/Index.cshtml
+                    // $('#productForm').submit içindeki formData objesine ekle
+                    // UnitsInStock: ... satırının ALTINA ekle (virgül eklemeyi unutma)
+                    // ADD BELOW UnitsInStock line (don't forget the comma)
+                    // ============================================================
+
+                    SubSupplierID: $('#SubSupplierID').val() || null,
+                    SubRelationType: $('#SubRelationType').val() || null,
+
+                    __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val()
+                };
+
+                console.log("Gönderilen veri:", formData);
+
+                if (!formData.ProductName) {
+                    showAlert('Ürün adı zorunludur', 'error');
+                    return;
+                }
+
+                showLoading(true);
+                $('#btnSave').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Güncelleniyor...');
+
+                $.ajax({
+                    url: '@Url.Action("UpdateProduct", "Product")',
+                    type: 'POST',
+                    data: formData,
+                    success: function(response) {
+                        if (response.Success) {
+                            updateProductTable(response.Data);
+                            showAlert('Ürün başarıyla güncellendi', 'success');
+                            $('#editProductModal').modal('hide');
+                            $('#productForm')[0].reset();
+                            resetCascadingDropdowns();
+                            Swal.fire({
+                                icon: 'success',
+                                title: 'Başarılı!',
+                                text: 'Ürün bilgileri güncellendi',
+                                timer: 2000,
+                                showConfirmButton: false
+                            });
+                        } else {
+                            showAlert(response.Message, 'error');
+                        }
+                    },
+                    error: function(xhr) {
+                        showAlert('Güncelleme sırasında hata oluştu', 'error');
+                    },
+                    complete: function() {
+                        showLoading(false);
+                        $('#btnSave').prop('disabled', false).html('<i class="fas fa-save"></i> Güncelle');
+                    }
+                });
+            });
+
+            // Modal kapandığında formu temizle
+            $('#editProductModal').on('hidden.bs.modal', function() {
+                $('#productForm')[0].reset();
+                resetCascadingDropdowns();
+            });
+        });
+    </script>
+</body>
+</html>
